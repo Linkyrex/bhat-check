@@ -1,38 +1,42 @@
 # bhat-check
 
-[![GitHub Pages](https://img.shields.io/badge/Hosted-GitHub_Pages-327fc7?style=flat)](https://linkyrex.github.io/bhat-check/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9+-3178c6?style=flat&logo=typescript)](https://www.typescriptlang.org)
-[![pnpm](https://img.shields.io/badge/pnpm-Workspaces-fabf2f?style=flat&logo=pnpm)](https://pnpm.io)
+A dashboard for the price of one baht weight (15.244 g, 96.5 % pure) of gold in Thai baht, with a candlestick chart for 1 month to 5 years. It shows as "Wenika" in the browser.
 
-A pnpl monorepo with an Express API and React dashboard, deployed to GitHub Pages.
+The price is calculated from the international gold price and the USD/THB rate. It is not the official rate of the Gold Traders Association of Thailand and leaves out local premiums and making charges.
 
-## 🚀 Live
+## Data
 
-**Dashboard**: https://linkyrex.github.io/bhat-check/
+| What | Source |
+|---|---|
+| Current price | gold-api.com and open.er-api.com |
+| History and previous close | Yahoo Finance (unofficial endpoint, may stop working) |
 
-## 📦 Packages
+## Run locally
 
-- `artifacts/api-server` — Express 5 REST API
-- `artifacts/gold-plotter` — React dashboard (Vite + Radix UI)
-- `artifacts/mockup-sandbox` — Testing environment
-- `lib/db` — Drizzle ORM + PostgreSQL
-- `lib/api-spec` — OpenAPI spec + Orval config
-- `lib/api-zod` — Generated Zod schemas
-- `lib/api-client-react` — Generated React Query hooks
-
-## 🛠️ Local Development
+Needs Node.js 24 and pnpm 10.
 
 ```bash
 pnpm install
-pnpm --filter @workspace/gold-plotter run dev
+PORT=8080 pnpm --filter @workspace/api-server run dev
 ```
 
-## 🏗️ Tech Stack
+The dashboard calls the API under `/api` on its own origin, and the Vite config has no proxy, so running both locally needs a reverse proxy in front. To run the dashboard alone without the API, use the static mode:
 
-- **Frontend**: React, Vite, Radix UI, Recharts
-- **Backend**: Express 5, Drizzle ORM, PostgreSQL
-- **Tooling**: pnpm workspaces, TypeScript, Orval
+```bash
+node artifacts/gold-plotter/scripts/snapshot-history.mjs
+VITE_STATIC_DATA=true PORT=3000 BASE_PATH=/ pnpm --filter @workspace/gold-plotter run dev
+```
 
-## License
+`pnpm-workspace.yaml` was set up for Linux on Replit and excludes the macOS ARM binaries. On an Apple Silicon Mac, first remove the `darwin-arm64` lines from its `overrides` list.
 
-Apache 2.0
+## GitHub Pages
+
+Pages serves only static files, so the Express API does not run there. `.github/workflows/deploy.yml` builds the dashboard in static mode: the browser fetches the current price itself, and the history is a snapshot taken by the workflow once a day. In the repository settings, Pages must use "GitHub Actions" as its source.
+
+## Tech
+
+TypeScript, React, Vite, Recharts, Express 5, pnpm workspaces, Zod, Orval.
+
+## Status and licence
+
+Demo. There is no licence file in the repository, so no rights to reuse are granted.
