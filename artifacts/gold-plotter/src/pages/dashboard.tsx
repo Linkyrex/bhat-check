@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Clock, Activity, BarChart3, AlertCircle, ExternalLink } from "lucide-react";
-import { useGetGoldPrices, useGetCurrentGoldPrice, GetGoldPricesRange } from "@workspace/api-client-react";
+import { GetGoldPricesRange } from "@workspace/api-client-react";
+import { useCurrentPrice, usePriceHistory, useSnapshotDate } from "@/data/gold";
 import { GoldChart } from "@/components/gold-chart";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,11 +17,10 @@ export function Dashboard() {
   const ranges = Object.values(GetGoldPricesRange);
   const [range, setRange] = useState<typeof ranges[number]>(GetGoldPricesRange["1y"]);
 
-  const { data: currentData, isLoading: isLoadingCurrent, isError: isErrorCurrent } = useGetCurrentGoldPrice({
-    query: { refetchInterval: 60000 }
-  });
+  const { data: currentData, isLoading: isLoadingCurrent, isError: isErrorCurrent } = useCurrentPrice();
 
-  const { data: historicalData, isLoading: isLoadingHistorical, isError: isErrorHistorical } = useGetGoldPrices({ range });
+  const { data: historicalData, isLoading: isLoadingHistorical, isError: isErrorHistorical } = usePriceHistory({ range });
+  const snapshotDate = useSnapshotDate();
 
   const isPositive = currentData ? currentData.change >= 0 : true;
 
@@ -49,14 +49,14 @@ export function Dashboard() {
             <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground mb-3">
               ราคาทองคำ 1 บาท (THB)
             </h2>
-            {isLoadingCurrent || !currentData ? (
+            {isErrorCurrent && !currentData ? (
+              <div className="text-rose-500 flex items-center gap-2 p-4 bg-rose-500/10 rounded-xl border border-rose-500/20">
+                <AlertCircle className="w-5 h-5" /> Failed to load current price
+              </div>
+            ) : isLoadingCurrent || !currentData ? (
               <div className="flex flex-col gap-3">
                 <Skeleton className="h-16 w-72 rounded-xl bg-muted/40" />
                 <Skeleton className="h-8 w-40 rounded-lg bg-muted/40" />
-              </div>
-            ) : isErrorCurrent ? (
-              <div className="text-rose-500 flex items-center gap-2 p-4 bg-rose-500/10 rounded-xl border border-rose-500/20">
-                <AlertCircle className="w-5 h-5" /> Failed to load current price
               </div>
             ) : (
               <motion.div
@@ -110,9 +110,9 @@ export function Dashboard() {
         >
           <div className="absolute inset-0 bg-gradient-to-b from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-1000 rounded-[32px] pointer-events-none" />
 
-          {isLoadingHistorical || !historicalData ? (
+          {!isErrorHistorical && (isLoadingHistorical || !historicalData) ? (
             <Skeleton className="w-full h-[450px] rounded-[24px] bg-muted/20" />
-          ) : isErrorHistorical ? (
+          ) : isErrorHistorical || !historicalData ? (
             <div className="w-full h-[450px] flex items-center justify-center text-muted-foreground flex-col gap-4 bg-muted/10 rounded-[24px] border border-border/30">
               <AlertCircle className="w-12 h-12 text-rose-500/50" />
               <p className="text-lg">Historical data currently unavailable.</p>
@@ -126,17 +126,18 @@ export function Dashboard() {
           )}
         </motion.div>
 
-        {/* Source link */}
+        {/* Data sources */}
         <div className="flex justify-end mb-8 px-2">
-          <a
-            href="https://www.goldtraders.or.th/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground/70 hover:text-primary transition-colors duration-200"
-          >
-            <ExternalLink className="w-3 h-3" />
-            Source: สมาคมค้าทองคำ (Gold Traders Association of Thailand)
-          </a>
+          <p className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground/70">
+            Calculated from international prices, not the official Thai rate. Spot:{" "}
+            <a href="https://gold-api.com/" target="_blank" rel="noopener noreferrer" className="hover:text-primary">gold-api.com</a>
+            , FX:{" "}
+            <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary">ExchangeRate-API</a>
+            , history: Yahoo Finance{snapshotDate ? ` (snapshot of ${snapshotDate})` : ""}.{" "}
+            <a href="https://www.goldtraders.or.th/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-primary">
+              Official rate <ExternalLink className="w-3 h-3" />
+            </a>
+          </p>
         </div>
 
         {/* Stats grid */}
