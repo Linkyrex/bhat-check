@@ -45,13 +45,14 @@ function useStaticCurrent() {
       const [spot, fx, snapshot] = await Promise.all([
         getJson<{ price: number }>("https://api.gold-api.com/price/XAU"),
         getJson<{ rates: Record<string, number> }>("https://open.er-api.com/v6/latest/USD"),
-        getSnapshot(),
+        getSnapshot().catch(() => null),
       ]);
       const usdThb = fx.rates.THB;
       const price = toBahtGoldTHB(spot.price, usdThb);
-      const previous = snapshot.previousCloseUsd
+      // NaN when there is no snapshot: the dashboard then hides the change.
+      const previous = snapshot?.previousCloseUsd
         ? toBahtGoldTHB(snapshot.previousCloseUsd, usdThb)
-        : price;
+        : NaN;
       return {
         price,
         change: price - previous,
@@ -72,7 +73,7 @@ export function useSnapshotDate() {
   return useQuery({
     queryKey: ["static-date"],
     enabled: isStatic,
-    queryFn: async () => (await getSnapshot()).generatedAt.slice(0, 10),
+    queryFn: async () => (await getSnapshot()).generatedAt.slice(0, 16).replace("T", " ") + " UTC",
   }).data;
 }
 

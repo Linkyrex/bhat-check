@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, Clock, Activity, BarChart3, AlertCircle, ExternalLink } from "lucide-react";
 import { GetGoldPricesRange } from "@workspace/api-client-react";
-import { useCurrentPrice, usePriceHistory, useSnapshotDate } from "@/data/gold";
+import { isStatic, useCurrentPrice, usePriceHistory, useSnapshotDate } from "@/data/gold";
 import { GoldChart } from "@/components/gold-chart";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,7 +38,7 @@ export function Dashboard() {
         </div>
         <div className="hidden sm:flex items-center gap-2.5 px-5 py-2.5 bg-card/60 border border-border/50 rounded-full text-sm font-semibold text-muted-foreground backdrop-blur-xl shadow-sm">
           <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" />
-          Live Market Data
+          {isStatic ? "Live spot price, daily history" : "Live Market Data"}
         </div>
       </header>
 
@@ -68,16 +68,18 @@ export function Dashboard() {
                 <span className="text-6xl sm:text-[80px] leading-none font-display font-bold tracking-tighter text-foreground drop-shadow-sm">
                   {formatTHB(currentData.price)}
                 </span>
-                <span className={cn(
-                  "text-xl sm:text-2xl font-semibold flex items-center px-4 py-1.5 rounded-xl bg-background/60 border border-border/50 w-fit shadow-inner backdrop-blur-sm",
-                  isPositive ? "text-emerald-400" : "text-rose-400"
-                )}>
-                  {isPositive ? <TrendingUp className="w-6 h-6 mr-2" /> : <TrendingDown className="w-6 h-6 mr-2" />}
-                  {formatTHBChange(currentData.change)}
-                  <span className="ml-1.5 opacity-80 text-lg">
-                    ({currentData.changePercent > 0 ? "+" : ""}{currentData.changePercent.toFixed(2)}%)
+                {Number.isFinite(currentData.change) && (
+                  <span className={cn(
+                    "text-xl sm:text-2xl font-semibold flex items-center px-4 py-1.5 rounded-xl bg-background/60 border border-border/50 w-fit shadow-inner backdrop-blur-sm",
+                    isPositive ? "text-emerald-400" : "text-rose-400"
+                  )}>
+                    {isPositive ? <TrendingUp className="w-6 h-6 mr-2" /> : <TrendingDown className="w-6 h-6 mr-2" />}
+                    {formatTHBChange(currentData.change)}
+                    <span className="ml-1.5 opacity-80 text-lg">
+                      ({currentData.changePercent > 0 ? "+" : ""}{currentData.changePercent.toFixed(2)}%)
+                    </span>
                   </span>
-                </span>
+                )}
               </motion.div>
             )}
           </div>

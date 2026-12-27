@@ -31,6 +31,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node artifacts/gold-plotter/scripts/snapshot-history.mjs
+        env:
+          PUBLISHED_HISTORY_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/history.json
       - run: pnpm --filter @workspace/gold-plotter run build
         env:
           PORT: "3000" # required by vite.config.ts, unused when building

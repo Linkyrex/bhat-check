@@ -31,7 +31,7 @@ VITE_STATIC_DATA=true PORT=3000 BASE_PATH=/ pnpm --filter @workspace/gold-plotte
 
 ## GitHub Pages
 
-Pages serves only static files, so the Express API does not run there. `.github/workflows/deploy.yml` builds the dashboard in static mode: the browser fetches the current price itself, and the history is a snapshot taken by the workflow once a day. In the repository settings, Pages must use "GitHub Actions" as its source.
+Pages serves only static files, so the Express API does not run there. `.github/workflows/deploy.yml` builds the dashboard in static mode: the browser fetches the current price itself, and the history is a snapshot taken by the workflow once a day, with its time shown under the chart. If Yahoo refuses the request, the workflow reuses the last published snapshot. In the repository settings, Pages must use "GitHub Actions" as its source.
 
 ## Tech
 

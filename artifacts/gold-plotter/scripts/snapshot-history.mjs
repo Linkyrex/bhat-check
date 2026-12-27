@@ -33,50 +33,72 @@ async function yahoo(symbol, range, interval) {
   }));
 }
 
-const ranges = {};
-for (const [name, [range, interval]] of Object.entries(RANGES)) {
-  const [gold, fx] = await Promise.all([
-    yahoo("GC=F", range, interval),
-    yahoo("THB=X", range, interval),
-  ]);
-  const fxMap = Object.fromEntries(fx.filter((r) => r.close != null).map((r) => [r.date, r.close]));
-  let lastFx = fx.find((r) => r.close != null)?.close;
-  if (lastFx == null) throw new Error("No USD/THB data");
+async function snapshot() {
+  const ranges = {};
+  for (const [name, [range, interval]] of Object.entries(RANGES)) {
+    const [gold, fx] = await Promise.all([
+      yahoo("GC=F", range, interval),
+      yahoo("THB=X", range, interval),
+    ]);
+    const fxMap = Object.fromEntries(fx.filter((r) => r.close != null).map((r) => [r.date, r.close]));
+    let lastFx = fx.find((r) => r.close != null)?.close;
+    if (lastFx == null) throw new Error("No USD/THB data");
 
-  const data = [];
-  for (const row of gold) {
-    if (row.close == null) continue;
-    lastFx = fxMap[row.date] ?? lastFx;
-    const close = toBahtGoldTHB(row.close, lastFx);
-    const conv = (v) => (v != null ? toBahtGoldTHB(v, lastFx) : close);
-    data.push({ date: row.date, price: close, open: conv(row.open), high: conv(row.high), low: conv(row.low), close });
+    const data = [];
+    for (const row of gold) {
+      if (row.close == null) continue;
+      lastFx = fxMap[row.date] ?? lastFx;
+      const close = toBahtGoldTHB(row.close, lastFx);
+      const conv = (v) => (v != null ? toBahtGoldTHB(v, lastFx) : close);
+      data.push({ date: row.date, price: close, open: conv(row.open), high: conv(row.high), low: conv(row.low), close });
+    }
+    if (data.length === 0) throw new Error(`No data for range ${name}`);
+
+    const prices = data.map((d) => d.price);
+    const startPrice = prices[0];
+    const endPrice = prices[prices.length - 1];
+    ranges[name] = {
+      range: name,
+      currency: "THB",
+      unit: "baht",
+      data,
+      minPrice: Math.min(...prices),
+      maxPrice: Math.max(...prices),
+      startPrice,
+      endPrice,
+      changePercent: Math.round(((endPrice - startPrice) / startPrice) * 10000) / 100,
+    };
   }
-  if (data.length === 0) throw new Error(`No data for range ${name}`);
 
-  const prices = data.map((d) => d.price);
-  const startPrice = prices[0];
-  const endPrice = prices[prices.length - 1];
-  ranges[name] = {
-    range: name,
-    currency: "THB",
-    unit: "baht",
-    data,
-    minPrice: Math.min(...prices),
-    maxPrice: Math.max(...prices),
-    startPrice,
-    endPrice,
-    changePercent: Math.round(((endPrice - startPrice) / startPrice) * 10000) / 100,
-  };
+  // Previous close (USD per troy ounce) for the "change" figure.
+  const daily = (await yahoo("GC=F", "5d", "1d")).filter((r) => r.close != null);
+  const previousCloseUsd = daily.length >= 2 ? daily[daily.length - 2].close : null;
+
+  return { generatedAt: new Date().toISOString(), previousCloseUsd, ranges };
 }
 
-// Previous close (USD per troy ounce) for the "change" figure.
-const daily = (await yahoo("GC=F", "5d", "1d")).filter((r) => r.close != null);
-const previousCloseUsd = daily.length >= 2 ? daily[daily.length - 2].close : null;
+// If Yahoo refuses the request, reuse the snapshot already published (its date
+// is shown on the page). With neither, deploy without history.
+async function published() {
+  const url = process.env.PUBLISHED_HISTORY_URL;
+  if (!url) return null;
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  return res?.ok ? res.json() : null;
+}
 
-const out = new URL("../public/data/", import.meta.url);
-await mkdir(out, { recursive: true });
-await writeFile(
-  new URL("history.json", out),
-  JSON.stringify({ generatedAt: new Date().toISOString(), previousCloseUsd, ranges }),
-);
-console.log("Wrote public/data/history.json");
+let result;
+try {
+  result = await snapshot();
+} catch (error) {
+  console.log(`::warning::Price history not refreshed: ${error.message}`);
+  result = await published();
+}
+
+if (result) {
+  const out = new URL("../public/data/", import.meta.url);
+  await mkdir(out, { recursive: true });
+  await writeFile(new URL("history.json", out), JSON.stringify(result));
+  console.log(`Wrote public/data/history.json (${result.generatedAt})`);
+} else {
+  console.log("::warning::No price history available; deploying current price only");
+}
